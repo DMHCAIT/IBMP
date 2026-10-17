@@ -6,7 +6,6 @@ import { useRef } from 'react';
 import { GraduationCap, Users2 } from 'lucide-react';
 
 const academicLeaders = [
-  { name: 'Dr. Dany Bhugon', image: '/ibmp-doctors-images/Dr. Dany Bhugon.jpg' },
   { name: 'Dr. Karim Mahmoud', image: '/ibmp-doctors-images/Dr. Karim Mahmoud.jpg' },
   { name: 'Dr. Emil Shehata', image: '/ibmp-doctors-images/Dr. Emil Shehata.jpg' },
   { name: 'Dr. Md. Jaweed', image: '/ibmp-doctors-images/Dr. Md.Jaweed.jpg' },
@@ -16,7 +15,6 @@ const academicLeaders = [
   { name: 'Dr. Nadezhda Magdeeva', image: '/ibmp-doctors-images/Dr. Nadezhda Magdeeva.jpg' },
   { name: 'Dr. Rohit Walwaikar', image: '/ibmp-doctors-images/Dr Rohit walwaikar.jpg' },
   { name: 'Dr. Sarika Gautam', image: '/ibmp-doctors-images/Dr Sarika Gautam.jpg' },
-  { name: 'Dr. Rishabh', image: '/ibmp-doctors-images/Dr. Rishabh.jpg' },
 ];
 
 const scrollingLeaders = [...academicLeaders, ...academicLeaders];
@@ -78,7 +76,7 @@ export default function AcademicLeadershipSection() {
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="rounded-3xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 p-8 hover:border-primary/40 transition-all">
                   <p className="text-xs font-black uppercase tracking-[0.2em] text-primary">Listed Leaders</p>
-                  <p className="mt-4 text-5xl font-black bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">11</p>
+                  <p className="mt-4 text-5xl font-black bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">9</p>
                   <p className="mt-4 text-sm leading-6 text-gray-600 font-medium">Accomplished medical professionals in our leadership roster.</p>
                 </div>
                 <div className="rounded-3xl border-2 border-secondary/20 bg-gradient-to-br from-secondary/5 to-accent/5 p-8 hover:border-secondary/40 transition-all">
