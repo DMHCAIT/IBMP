@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface FormState {
   name: string;
@@ -21,9 +21,11 @@ export default function ContactForm() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const eventId = useRef<string | null>(null);
 
   const handleChange = (field: keyof FormState, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    eventId.current = null;
     if (error) setError('');
   };
 
@@ -38,13 +40,15 @@ export default function ContactForm() {
 
     setLoading(true);
     try {
+      if (!eventId.current) eventId.current = crypto.randomUUID();
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, event_id: eventId.current }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
+        eventId.current = null;
         setSuccess(true);
         setForm({ name: '', email: '', phone: '', subject: '', message: '' });
       } else {

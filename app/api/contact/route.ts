@@ -1,125 +1,35 @@
+import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceClient } from '@/lib/supabase';
+import { sendContactToCrm } from '@/lib/crm-lead-intake';
 import { promises as fs } from 'fs';
 import path from 'path';
 
 export const dynamic = 'force-dynamic';
-
-// Send lead to TeleCRM API (fire-and-forget)
-async function sendToTeleCRM(data: {
-  name: string;
-  email: string;
-  phone: string;
-  message: string;
-  subject?: string | null;
-  website_url?: string;
-}) {
-  const telecrmToken = process.env.TELECRM_SYNC_TOKEN;
-  const telecrmApiUrl = process.env.TELECRM_API_URL;
-  const telecrmEnterpriseId = process.env.TELECRM_ENTERPRISE_ID;
-
-  if (!telecrmToken || !telecrmApiUrl) {
-    console.warn('Skipping TeleCRM - missing configuration');
-    return;
-  }
-
-  try {
-    const cleanedPhone = data.phone.replace(/\D/g, '');
-
-    // Prepare candidate payloads; try multiple formats
-    const candidates = [
-      {
-        // wrapped under 'fields' (accepted by this enterprise)
-        fields: {
-          name: data.name,
-          email: data.email,
-          phone: cleanedPhone,
-          message: data.message,
-          subject: data.subject || undefined,
-          website_url: data.website_url || undefined,
-        },
-      },
-      {
-        // flat top-level fields
-        name: data.name,
-        email: data.email,
-        phone: cleanedPhone,
-        message: data.message,
-        subject: data.subject || undefined,
-        website_url: data.website_url || undefined,
-      },
-      {
-        // wrapped under 'lead'
-        lead: {
-          name: data.name,
-          email: data.email,
-          phone: cleanedPhone,
-          message: data.message,
-          subject: data.subject || undefined,
-          website_url: data.website_url || undefined,
-        },
-      },
-    ];
-
-    const normalizedApiUrl = telecrmApiUrl.replace(/\/$/, '');
-    let baseUrl = normalizedApiUrl;
-    if (/autoupdate\/v2/i.test(normalizedApiUrl) && telecrmEnterpriseId) {
-      baseUrl = `https://next-api.telecrm.in/enterprise/${telecrmEnterpriseId}/autoupdatelead`;
-    } else if (!/autoupdate|autoupdatelead|enterprise/i.test(normalizedApiUrl)) {
-      baseUrl = `${normalizedApiUrl}/leads`;
-    }
-
-    let sent = false;
-    for (const payload of candidates) {
-      try {
-        console.log('[TeleCRM] Attempt URL:', baseUrl);
-        console.log('[TeleCRM] Attempt payload:', payload);
-
-        const res = await fetch(baseUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${telecrmToken}`,
-          },
-          body: JSON.stringify(payload),
-        });
-
-        const text = await res.text();
-        console.log('[TeleCRM] Attempt status:', res.status, 'body:', text);
-
-        if (res.ok) {
-          console.log('[TeleCRM] Lead successfully sent with payload variant');
-          sent = true;
-          break;
-        }
-      } catch (err) {
-        console.error('[TeleCRM] Error sending attempt:', err);
-      }
-    }
-
-    if (!sent) {
-      console.error('[TeleCRM] All payload attempts failed. See logs above for details.');
-    }
-  } catch (err) {
-    console.error('[TeleCRM] Error sending lead:', err);
-  }
-}
+export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, email, phone, subject, message } = body;
+    const { name, email, phone, subject, message, event_id } = body;
 
-    // Validate required fields
-    if (!name?.trim() || !email?.trim() || !message?.trim() || !phone?.trim()) {
+    if (
+      typeof name !== 'string' || !name.trim() ||
+      typeof email !== 'string' || !email.trim() ||
+      typeof phone !== 'string' || !phone.trim() ||
+      typeof message !== 'string' || !message.trim() ||
+      (subject != null && typeof subject !== 'string') ||
+      (event_id != null && (typeof event_id !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(event_id)))
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Name, email, and message are required.' },
+        { success: false, message: 'Please provide valid contact details.' },
         { status: 400 }
       );
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(email.trim())) {
       return NextResponse.json(
         { success: false, message: 'Please provide a valid email address.' },
         { status: 400 }
@@ -127,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     const submission = {
-      id: Date.now().toString(),
+      id: event_id || randomUUID(),
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
@@ -137,55 +47,54 @@ export async function POST(request: NextRequest) {
     };
 
     let savedToDb = false;
-
-    // Try Supabase first
     try {
       const db = getSupabaseServiceClient();
-      console.log('[Contact API] Attempting to save submission to Supabase:', submission);
-      const { error } = await db.from('contact_submissions').insert([submission]);
+      const { error } = await db.from('contact_submissions').upsert([submission], {
+        onConflict: 'id',
+        ignoreDuplicates: true,
+      });
       if (!error) {
-        console.log('[Contact API] Successfully saved to Supabase');
         savedToDb = true;
       } else {
-        console.error('[Contact API] Supabase insert error:', error.message, error.details);
+        console.error('[Contact API] Supabase insert error:', error.message);
       }
     } catch (dbErr) {
       console.error('[Contact API] Supabase exception:', dbErr);
     }
 
-    // Fallback: save to local JSON file when DB save fails
     if (!savedToDb) {
       try {
-        console.log('[Contact API] Falling back to local JSON file');
         const filePath = path.join(process.cwd(), 'data', 'contact-submissions.json');
         let existing: typeof submission[] = [];
         try {
           const raw = await fs.readFile(filePath, 'utf-8');
           existing = JSON.parse(raw);
-        } catch { /* file doesn't exist yet */ }
-        existing.push(submission);
-        await fs.writeFile(filePath, JSON.stringify(existing, null, 2), 'utf-8');
-        console.log('[Contact API] Saved to local JSON file');
+          if (!Array.isArray(existing)) throw new Error('Invalid contact submissions file');
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+        }
+        if (!existing.some((item) => item.id === submission.id)) {
+          existing.push(submission);
+          await fs.writeFile(filePath, JSON.stringify(existing, null, 2), 'utf-8');
+        }
       } catch (fileErr) {
-        console.error('[Contact API] File fallback also failed:', fileErr);
+        console.error('[Contact API] File fallback failed:', fileErr);
       }
     }
 
-    // Send to TeleCRM asynchronously with website_url (do not block main request)
-    console.log('[Contact API] Sending to TeleCRM with website URL');
-    sendToTeleCRM({
-      name: submission.name,
-      email: submission.email,
-      phone: submission.phone,
-      message: submission.message,
-      subject: submission.subject,
-      website_url: 'https://www.ibmpractitioner.us/',
-    });
+    try {
+      await sendContactToCrm(submission);
+    } catch (err) {
+      console.error('[Contact API] CRM delivery failed:', err);
+      return NextResponse.json(
+        { success: false, message: 'Your message could not be sent. Please try again.' },
+        { status: 502 }
+      );
+    }
 
-    // Always return success to user but log what happened server-side
-    return NextResponse.json({ 
+    return NextResponse.json({
       success: true,
-      message: 'Thank you! Your message has been received and will be processed shortly.'
+      message: 'Thank you! Your message has been received and will be processed shortly.',
     });
   } catch (err) {
     console.error('[Contact API] Unexpected error:', err);

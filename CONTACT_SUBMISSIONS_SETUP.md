@@ -3,6 +3,21 @@
 ## Overview
 The contact form submissions are stored in a Supabase table called `contact_submissions`. If this table doesn't exist, submissions are automatically saved to a local JSON file (`data/contact-submissions.json`) as a fallback.
 
+## CRM lead intake
+
+Set these server-only variables in `.env.local` and in the deployment environment:
+
+```text
+CRM_BASE_URL=<CRM origin>
+CRM_SOURCE_ID=<source UUID>
+CRM_SOURCE_API_KEY=<source API key>
+CRM_INTAKE_SIGNING_KEY=<lead intake signing key>
+```
+
+Obtain the signing key from the CRM operator; it must match the CRM server's `LEAD_INTAKE_SIGNING_KEY`. The website also accepts `LEAD_INTAKE_SIGNING_KEY` as a fallback if `CRM_INTAKE_SIGNING_KEY` is not set. Restart the server after changing environment variables. Never prefix these variables with `NEXT_PUBLIC_` or put the keys in browser code.
+
+The contact API sends a signed server-to-server request to `/api/webhooks/lead-intake` and reports failure if the CRM does not accept it. Retrying an unchanged form on the same page reuses its event ID. The optional contact subject is included in the lead message; the form does not collect a course or transcript. Local storage is attempted independently of CRM delivery, so an unsuccessful CRM submission may still appear in the admin panel.
+
 ## Setting Up the Supabase Table
 
 ### Option 1: Using Supabase SQL Editor (Recommended)
@@ -17,6 +32,7 @@ CREATE TABLE IF NOT EXISTS contact_submissions (
   id TEXT PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) NOT NULL,
+  phone VARCHAR(255) NOT NULL,
   subject VARCHAR(255),
   message TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -41,6 +57,7 @@ CREATE INDEX IF NOT EXISTS idx_contact_submissions_created_at ON contact_submiss
    - `id` (Type: text, Primary Key: ✓)
    - `name` (Type: text, Required: ✓)
    - `email` (Type: text, Required: ✓)
+   - `phone` (Type: text, Required: ✓)
    - `subject` (Type: text, Required: ✗)
    - `message` (Type: text, Required: ✓)
    - `created_at` (Type: timestamp, Default: now())
