@@ -2,8 +2,8 @@ import { notFound } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import CourseDetail from '@/components/programs/CourseDetail';
-import { Course, defaultContent, SiteContent } from '@/lib/content-data';
-import { getSupabaseServiceClient } from '@/lib/supabase';
+import { Course } from '@/lib/content-data';
+import { loadServerContent } from '@/lib/server-content';
 
 interface CoursePageProps {
   params: {
@@ -18,41 +18,10 @@ export const dynamicParams = true;
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-// Function to load content directly from Supabase database
-async function loadContent(): Promise<SiteContent> {
-  try {
-    const supabase = getSupabaseServiceClient();
-    console.log('[CourseDetail] Reading content from Supabase table: site_content');
-    
-    const { data, error } = await supabase
-      .from('site_content')
-      .select('content')
-      .eq('id', 'main')
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        // Record doesn't exist, return defaults
-        console.log('[CourseDetail] Content record not found, using defaults');
-        return defaultContent;
-      }
-      throw error;
-    }
-
-    const parsed = data?.content || defaultContent;
-    const merged = { ...defaultContent, ...parsed };
-    console.log(`[CourseDetail] Loaded ${merged.courses?.medicalSpecialties?.length || 0} medical specialties, ${merged.courses?.superSpecialties?.length || 0} super specialties, ${merged.courses?.honoraryFellowship?.length || 0} honorary fellowship courses`);
-    return merged;
-  } catch (error) {
-    console.warn('[CourseDetail] Failed to load content from Supabase. Using default content fallback.', error);
-    return defaultContent;
-  }
-}
-
 // Function to find course by slug across all categories
 async function findCourseBySlug(slug: string): Promise<Course | null> {
   console.log(`[CourseDetail] Finding course with slug: ${slug}`);
-  const content = await loadContent();
+  const content = await loadServerContent();
   const courses = content?.courses;
 
   if (!courses) {
@@ -93,7 +62,7 @@ async function findCourseBySlug(slug: string): Promise<Course | null> {
 
 // Generate static params for all active courses
 export async function generateStaticParams() {
-  const content = await loadContent();
+  const content = await loadServerContent();
   const courses = content?.courses;
 
   if (!courses) {
@@ -126,6 +95,9 @@ export async function generateMetadata({ params }: CoursePageProps) {
   return {
     title: `${course.name} - IBMP Certification Program`,
     description: course.shortDescription,
+    alternates: {
+      canonical: `https://www.ibmpractitioner.us/programs/courses/${encodeURIComponent(course.slug)}`,
+    },
   };
 }
 

@@ -67,7 +67,6 @@ export default function Footer() {
                   <h4 className="text-accent font-semibold text-sm uppercase tracking-wider mb-4">Programs</h4>
                   <ul className="space-y-2 text-sm">
                     <li><Link href="/verification" className="text-gray-200 hover:text-accent transition-colors">Verification</Link></li>
-                    <li><Link href="/blog" className="text-gray-200 hover:text-accent transition-colors">Blog</Link></li>
                     <li><Link href="/contact" className="text-gray-200 hover:text-accent transition-colors">Contact us</Link></li>
                     <li className="mb-2">
                       <Link href="/faqs" className="text-gray-200 hover:text-accent transition-colors">FAQs</Link>

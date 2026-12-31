@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description:
     'Read the IBMP privacy policy to understand how personal information is collected, used, and protected while accessing our services.',
   alternates: {
-    canonical: 'https://www.ibmpractitioner.us/privacy-policy/',
+    canonical: 'https://www.ibmpractitioner.us/privacy-policy',
   },
 };
 

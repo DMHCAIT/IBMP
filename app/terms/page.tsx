@@ -5,7 +5,7 @@ import Footer from '@/components/Footer';
 export const metadata: Metadata = {
   title: 'Terms & Conditions',
   description: 'IBMP Terms and Conditions for use of the platform and applications.',
-  alternates: { canonical: 'https://www.ibmpractitioner.us/terms/' },
+  alternates: { canonical: 'https://www.ibmpractitioner.us/terms' },
 };
 
 export default function TermsPage() {

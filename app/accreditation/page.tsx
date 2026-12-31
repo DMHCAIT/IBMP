@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: 'International Medical Accreditation | IBMP Accreditation Programs',
   description: 'IBMP provides international medical accreditation for healthcare institutions and medical education providers to ensure quality standards and global credibility.',
   alternates: {
-    canonical: 'https://www.ibmpractitioner.us/accreditation/',
+    canonical: 'https://www.ibmpractitioner.us/accreditation',
   },
 };
 

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: 'Contact IBMP | Medical Accreditation & Certification Support',
   description: 'Contact IBMP for inquiries about medical accreditation, certification programs, fellowship pathways, and healthcare education partnerships.',
   alternates: {
-    canonical: 'https://www.ibmpractitioner.us/contact/',
+    canonical: 'https://www.ibmpractitioner.us/contact',
   },
 };
 
